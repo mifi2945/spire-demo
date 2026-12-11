@@ -1,0 +1,172 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: spire-demo-server
+  namespace: spire-demo
+spec:
+  type: ClusterIP
+  selector:
+    app: spire-demo-server
+  ports:
+    - name: api
+      port: 8080
+      targetPort: 8080
+    - name: mtls
+      port: 8443
+      targetPort: 8443
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: spire-demo-server
+  namespace: spire-demo
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: spire-demo-server
+  template:
+    metadata:
+      labels:
+        app: spire-demo-server
+    spec:
+      serviceAccountName: demo-server
+      containers:
+        - name: demo
+          image: spire-python-demo:fix4
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: ROLE
+              value: server
+            - name: SPIFFE_ENDPOINT_SOCKET
+              value: unix:///run/spire/sockets/agent.sock
+          ports:
+            - name: api
+              containerPort: 8080
+            - name: mtls
+              containerPort: 8443
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: api
+          volumeMounts:
+            - name: agent-socket
+              mountPath: /run/spire/sockets
+              readOnly: true
+      volumes:
+        - name: agent-socket
+          hostPath:
+            path: /run/spire/sockets
+            type: Directory
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: spire-demo-client
+  namespace: spire-demo
+spec:
+  type: ClusterIP
+  selector:
+    app: spire-demo-client
+  ports:
+    - name: api
+      port: 8080
+      targetPort: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: spire-demo-client
+  namespace: spire-demo
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: spire-demo-client
+  template:
+    metadata:
+      labels:
+        app: spire-demo-client
+    spec:
+      serviceAccountName: demo-client
+      containers:
+        - name: demo
+          image: spire-python-demo:fix4
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: ROLE
+              value: client
+            - name: SPIFFE_ENDPOINT_SOCKET
+              value: unix:///run/spire/sockets/agent.sock
+          ports:
+            - name: api
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: api
+          volumeMounts:
+            - name: agent-socket
+              mountPath: /run/spire/sockets
+              readOnly: true
+      volumes:
+        - name: agent-socket
+          hostPath:
+            path: /run/spire/sockets
+            type: Directory
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: spire-demo-unregistered
+  namespace: spire-demo
+spec:
+  type: ClusterIP
+  selector:
+    app: spire-demo-unregistered
+  ports:
+    - name: api
+      port: 8080
+      targetPort: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: spire-demo-unregistered
+  namespace: spire-demo
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: spire-demo-unregistered
+  template:
+    metadata:
+      labels:
+        app: spire-demo-unregistered
+    spec:
+      serviceAccountName: demo-unregistered
+      containers:
+        - name: demo
+          image: spire-python-demo:fix4
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: ROLE
+              value: unregistered
+            - name: SPIFFE_ENDPOINT_SOCKET
+              value: unix:///run/spire/sockets/agent.sock
+          ports:
+            - name: api
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: api
+          volumeMounts:
+            - name: agent-socket
+              mountPath: /run/spire/sockets
+              readOnly: true
+      volumes:
+        - name: agent-socket
+          hostPath:
+            path: /run/spire/sockets
+            type: Directory
